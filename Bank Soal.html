@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CareerSpace Bank Soal - Platform Bank Soal Bimbingan & Konseling Karier</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        babyblue: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#38bdf8',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        },
+                        butter: {
+                            50: '#fefce8',
+                            100: '#fef9c3',
+                            200: '#fef08a',
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#eab308',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0f9ff; }
+        .sidebar-active {
+            background-color: #fef9c3;
+            color: #0369a1;
+            font-weight: 600;
+            box-shadow: inset 3px 0 0 #38bdf8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <div id="app" class="min-h-screen"></div>
+
+    <!-- Modal / Message Box Container -->
+    <div id="modal-container" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2"></div>
+
+    <script>
+        const STORE_KEY = 'careerspace_db_v3_banksoal_tpack';
+
+        const TPACK_META = {
+            mapel: 'Layanan Bimbingan dan Konseling',
+            topik: 'Perencanaan Karier dan Pengenalan Potensi Diri',
+            kelas: 'X',
+            semester: 'Ganjil',
+            pembuat: 'Cindy Zahwa Salsabila Wiyono',
+            sumber: 'David Merrill'
+        };
+
+        const DEFAULT_CATEGORIES = [
+            {
+                id: 'cat-1',
+                name: 'Pengertian karier dan pentingnya perencanaan karier',
+                tpackType: 'Fakta',
+                tpackTech: 'Teks (e-book)',
+                tpackPedagogy: 'Diskusi dan tanya jawab',
+                subs: ['Pengertian karier (Donald Super & Greenhaus)', 'Perbedaan job, profession, career', 'Pilar karier modern', 'Pentingnya perencanaan karier']
+            },
+            {
+                id: 'cat-2',
+                name: 'Mengenali minat, bakat, dan potensi diri',
+                tpackType: 'Konsep',
+                tpackTech: 'Visual (infografis interaktif)',
+                tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                subs: ['Self-assessment', 'Minat, keterampilan, nilai hidup & kepribadian', 'Analisis SWOT', 'Teori RIASEC']
+            },
+            {
+                id: 'cat-3',
+                name: 'Hubungan antara potensi diri, minat, dan pilihan karier',
+                tpackType: 'Prinsip/Dalil',
+                tpackTech: 'Simulasi (game interaktif)',
+                tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                subs: ['Kesesuaian potensi dan profesi', 'Eksplorasi informasi profesi', 'Pengambilan keputusan karier']
+            },
+            {
+                id: 'cat-4',
+                name: 'Langkah-langkah menyusun perencanaan karier',
+                tpackType: 'Prosedural',
+                tpackTech: 'Video animasi',
+                tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                subs: ['Goal setting (SMART)', 'Target jangka pendek, menengah & panjang', 'Action plan & Career Planning Canvas', 'Evaluasi dan adaptasi']
+            }
+        ];
+
+        const DEFAULT_QUESTIONS = [
+            // 1. Fakta - Pengertian karier dan pentingnya perencanaan karier (8 soal)
+            {
+                id: 'q-1', categoryId: 'cat-1', sub: 'Pengertian karier (Donald Super & Greenhaus)', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Menurut Donald Super, pengertian karier yang paling tepat adalah...',
+                options: { A: 'Satu pekerjaan tetap yang dilakukan seseorang sampai pensiun', B: 'Rangkaian posisi dan peran kehidupan terkait pekerjaan sepanjang rentang hidup seseorang', C: 'Aktivitas harian untuk mendapatkan gaji bulanan saja', D: 'Jabatan tertinggi di dalam sebuah perusahaan besar', E: 'Pekerjaan yang hanya sesuai dengan jurusan kuliah' },
+                answer: 'B', explanation: 'Donald Super mendefinisikan karier sebagai rangkaian posisi, peran, dan pengalaman terkait pekerjaan yang dijalani individu sepanjang hidupnya.'
+            },
+            {
+                id: 'q-2', categoryId: 'cat-1', sub: 'Pengertian karier (Donald Super & Greenhaus)', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Greenhaus menekankan bahwa karier merupakan pola pengalaman terkait pekerjaan yang...',
+                options: { A: 'Hanya terjadi di satu perusahaan yang sama', B: 'Tidak dipengaruhi oleh perubahan lingkungan', C: 'Mencakup pengalaman subjektif dan objektif sepanjang hidup seseorang', D: 'Hanya berfokus pada besarnya penghasilan', E: 'Ditentukan sepenuhnya oleh orang tua' },
+                answer: 'C', explanation: 'Greenhaus menyatakan karier mencakup pengalaman terkait pekerjaan baik secara objektif (posisi/jabatan) maupun subjektif (kepuasan/nilai) selama rentang hidup.'
+            },
+            {
+                id: 'q-3', categoryId: 'cat-1', sub: 'Perbedaan job, profession, career', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Perbedaan mendasar antara pekerjaan (job) dan karier (career) adalah...',
+                options: { A: 'Job selalu bergaji tinggi, career tidak', B: 'Job bersifat jangka pendek untuk memenuhi kebutuhan, sedangkan career berorientasi jangka panjang dan berkelanjutan', C: 'Career hanya dimiliki oleh lulusan universitas', D: 'Job membutuhkan sertifikasi khusus, career tidak', E: 'Tidak ada perbedaan antara keduanya' },
+                answer: 'B', explanation: 'Pekerjaan (job) biasanya berfokus pada aktivitas rutin jangka pendek untuk memperoleh imbalan, sedangkan karier adalah perjalanan pengembangan jangka panjang.'
+            },
+            {
+                id: 'q-4', categoryId: 'cat-1', sub: 'Perbedaan job, profession, career', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Manakah di bawah ini yang merupakan contoh dari profesi (profession)?',
+                options: { A: 'Menjaga toko sementara waktu', B: 'Dokter yang memiliki pendidikan khusus, kode etik, dan sertifikasi resmi', C: 'Membantu tetangga membersihkan halaman', D: 'Menjadi panitia acara sekolah', E: 'Bekerja paruh waktu tanpa syarat keahlian khusus' },
+                answer: 'B', explanation: 'Profesi menuntut pendidikan/keahlian khusus, standar kompetensi, sertifikasi, dan kode etik tertentu seperti dokter, guru, atau pengacara.'
+            },
+            {
+                id: 'q-5', categoryId: 'cat-1', sub: 'Pilar karier modern', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Berikut ini yang termasuk tiga pilar karier modern dalam e-book adalah...',
+                options: { A: 'Statis, kaku, dan terpusat pada perusahaan', B: 'Berkesinambungan, berpusat pada individu, serta dinamis dan fleksibel', C: 'Sementara, ikut-ikutan, dan tanpa target', D: 'Bergantung pada gaji, jabatan, dan status sosial', E: 'Linear, tetap, dan hanya satu bidang' },
+                answer: 'B', explanation: 'Tiga pilar karier modern adalah berkesinambungan (continuous), berpusat pada individu (self-directed), serta dinamis dan fleksibel.'
+            },
+            {
+                id: 'q-6', categoryId: 'cat-1', sub: 'Pentingnya perencanaan karier', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Salah satu manfaat utama dari perencanaan karier bagi siswa SMA adalah...',
+                options: { A: 'Menghilangkan semua tantangan dalam bekerja', B: 'Memberikan arah dan fokus yang jelas dalam memilih studi lanjut maupun pekerjaan', C: 'Memastikan langsung kaya setelah lulus sekolah', D: 'Mengikuti pilihan teman dekat tanpa berpikir panjang', E: 'Menghindari proses belajar hal baru' },
+                answer: 'B', explanation: 'Perencanaan karier membantu individu memiliki arah dan fokus yang jelas sehingga keputusan pendidikan dan karier lebih terarah.'
+            },
+            {
+                id: 'q-7', categoryId: 'cat-1', sub: 'Pentingnya perencanaan karier', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Mengapa perencanaan karier penting untuk menghadapi perubahan industri?',
+                options: { A: 'Karena industri tidak pernah berubah', B: 'Membantu individu siap beradaptasi dan mengembangkan keterampilan relevan', C: 'Supaya tidak perlu belajar teknologi baru', D: 'Agar bisa berhenti bekerja lebih cepat', E: 'Menjamin satu jenis pekerjaan bertahan selamanya' },
+                answer: 'B', explanation: 'Dengan perencanaan karier, seseorang lebih siap menghadapi disrupsi industri dengan terus memperbarui keterampilan dan fleksibel terhadap perubahan.'
+            },
+            {
+                id: 'q-8', categoryId: 'cat-1', sub: 'Pentingnya perencanaan karier', type: 'bs', difficulty: 'mudah',
+                tpackType: 'Fakta', tpackTech: 'Teks (e-book)', tpackPedagogy: 'Diskusi dan tanya jawab',
+                question: 'Individu yang memiliki perencanaan karier cenderung lebih percaya diri dalam mengambil keputusan dibandingkan yang tidak memiliki perencanaan.',
+                options: { A: 'Benar', B: 'Salah' },
+                answer: 'A', explanation: 'Benar. Perencanaan yang matang memberikan dasar pertimbangan yang kuat sehingga meningkatkan kepercayaan diri saat mengambil keputusan.'
+            },
+
+            // 2. Konsep - Mengenali minat, bakat, dan potensi diri (7 soal)
+            {
+                id: 'q-9', categoryId: 'cat-2', sub: 'Self-assessment', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Langkah pertama dalam mengenali potensi diri melalui self-assessment adalah...',
+                options: { A: 'Langsung melamar pekerjaan tanpa persiapan', B: 'Menilai minat, bakat, keterampilan, nilai hidup, dan kepribadian diri sendiri', C: 'Meniru rencana karier orang lain', D: 'Menunggu arahan dari teman sebaya', E: 'Memilih jurusan yang paling populer' },
+                answer: 'B', explanation: 'Self-assessment adalah proses refleksi untuk mengenali minat, bakat, nilai hidup, kekuatan, dan kelemahan diri.'
+            },
+            {
+                id: 'q-10', categoryId: 'cat-2', sub: 'Teori RIASEC', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Dalam teori RIASEC (John Holland), individu yang menyukai aktivitas analisis, riset, dan pemecahan masalah ilmiah termasuk tipe...',
+                options: { A: 'Realistic (R)', B: 'Investigative (I)', C: 'Artistic (A)', D: 'Social (S)', E: 'Conventional (C)' },
+                answer: 'B', explanation: 'Tipe Investigative (I) menyukai kegiatan mengamati, meneliti, menganalisis, dan memecahkan masalah ilmiah.'
+            },
+            {
+                id: 'q-11', categoryId: 'cat-2', sub: 'Teori RIASEC', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Siswa yang senang menggambar, menulis cerita kreatif, dan mendesain visual cenderung memiliki minat RIASEC bertipe...',
+                options: { A: 'Artistic (A)', B: 'Conventional (C)', C: 'Realistic (R)', D: 'Enterprising (E)', E: 'Investigative (I)' },
+                answer: 'A', explanation: 'Tipe Artistic (A) identik dengan kreativitas, ekspresi diri, seni, desain, dan inovasi.'
+            },
+            {
+                id: 'q-12', categoryId: 'cat-2', sub: 'Teori RIASEC', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Tipe kepribadian RIASEC yang senang memimpin, berwirausaha, dan memengaruhi orang lain adalah...',
+                options: { A: 'Realistic', B: 'Investigative', C: 'Social', D: 'Enterprising', E: 'Conventional' },
+                answer: 'D', explanation: 'Tipe Enterprising (E) senang memimpin, bernegosiasi, menjual ide, dan mengambil peran dalam bisnis/organisasi.'
+            },
+            {
+                id: 'q-13', categoryId: 'cat-2', sub: 'Analisis SWOT', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Dalam analisis SWOT pribadi, kemampuan berbicara di depan umum yang baik termasuk ke dalam faktor...',
+                options: { A: 'Strengths (Kekuatan)', B: 'Weaknesses (Kelemahan)', C: 'Opportunities (Peluang)', D: 'Threats (Ancaman)', E: 'Risks (Risiko)' },
+                answer: 'A', explanation: 'Kekuatan (Strengths) adalah keunggulan internal yang dimiliki individu, seperti keterampilan komunikasi.'
+            },
+            {
+                id: 'q-14', categoryId: 'cat-2', sub: 'Analisis SWOT', type: 'pg', difficulty: 'sulit',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Persaingan lulusan yang semakin ketat di dunia kerja dalam analisis SWOT pribadi tergolong sebagai...',
+                options: { A: 'Strengths', B: 'Weaknesses', C: 'Opportunities', D: 'Threats', E: 'Values' },
+                answer: 'D', explanation: 'Threats (Ancaman) adalah faktor eksternal yang dapat menghambat pencapaian tujuan karier, seperti tingginya persaingan.'
+            },
+            {
+                id: 'q-15', categoryId: 'cat-2', sub: 'Minat, keterampilan, nilai hidup & kepribadian', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Konsep', tpackTech: 'Visual (infografis interaktif)', tpackPedagogy: 'Refleksi diri dan eksplorasi potensi',
+                question: 'Nilai hidup (work values) dalam perencanaan karier berfungsi untuk...',
+                options: { A: 'Menentukan berapa lama jam tidur', B: 'Menjadi kompas dalam memilih lingkungan kerja yang selaras dengan prinsip pribadi', C: 'Menggantikan peran keterampilan teknis', D: 'Memilih pekerjaan hanya berdasarkan gaji terbesar', E: 'Menghindari evaluasi diri' },
+                answer: 'B', explanation: 'Nilai hidup membantu seseorang memilih karier yang bermakna dan selaras dengan hal-hal yang dianggap penting.'
+            },
+
+            // 3. Prinsip/Dalil - Hubungan antara potensi diri, minat, dan pilihan karier (8 soal)
+            {
+                id: 'q-16', categoryId: 'cat-3', sub: 'Kesesuaian potensi dan profesi', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Jika seseorang memilih karier yang selaras dengan minat dan potensi dirinya, dampak yang paling mungkin terjadi adalah...',
+                options: { A: 'Cepat merasa bosan dan tidak termotivasi', B: 'Kepuasan kerja, produktivitas, dan potensi berkembang lebih optimal', C: 'Tidak perlu belajar lagi seumur hidup', D: 'Selalu menghindari kerja sama tim', E: 'Penghasilan otomatis stagnan' },
+                answer: 'B', explanation: 'Kesesuaian (person-environment fit) antara potensi, minat, dan profesi meningkatkan kepuasan kerja dan kinerja.'
+            },
+            {
+                id: 'q-17', categoryId: 'cat-3', sub: 'Kesesuaian potensi dan profesi', type: 'pg', difficulty: 'sulit',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Raka memiliki nilai bagus di Matematika tetapi sangat tidak suka bekerja sendirian di depan komputer; ia justru senang membantu dan mengajar teman. Pilihan karier yang paling seimbang untuk Raka adalah...',
+                options: { A: 'Programmer backend tanpa interaksi tim', B: 'Guru Matematika atau mentor edukasi', C: 'Operator mesin pabrik', D: 'Penjaga gudang', E: 'Analis arsip tertutup' },
+                answer: 'B', explanation: 'Menjadi guru Matematika memadukan kekuatan akademik (Matematika) dengan minat sosial (membantu/mengajar).'
+            },
+            {
+                id: 'q-18', categoryId: 'cat-3', sub: 'Eksplorasi informasi profesi', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Tujuan utama melakukan eksplorasi informasi profesi sebelum memilih jurusan adalah...',
+                options: { A: 'Ikut-ikutan tren media sosial', B: 'Mengetahui tugas, syarat kompetensi, prospek, dan tantangan profesi secara realistis', C: 'Mencari profesi yang paling mudah tanpa usaha', D: 'Menghindari semua informasi dari praktisi', E: 'Langsung mengundurkan diri dari sekolah' },
+                answer: 'B', explanation: 'Eksplorasi profesi memberikan gambaran nyata tentang kebutuhan pasar kerja sehingga keputusan tidak berdasarkan asumsi semata.'
+            },
+            {
+                id: 'q-19', categoryId: 'cat-3', sub: 'Pengambilan keputusan karier', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Ketika minat pribadi berbeda dengan harapan orang tua, sikap terbaik dalam pengambilan keputusan karier adalah...',
+                options: { A: 'Memutuskan komunikasi dengan orang tua', B: 'Memaksa kehendak tanpa penjelasan', C: 'Berdiskusi terbuka dengan menyajikan data potensi diri dan prospek karier', D: 'Langsung menyerah tanpa mempertimbangkan minat', E: 'Mengabaikan keduanya dan tidak kuliah' },
+                answer: 'C', explanation: 'Komunikasi asertif berbasis data (hasil refleksi diri dan eksplorasi profesi) membantu menemukan titik temu dengan orang tua.'
+            },
+            {
+                id: 'q-20', categoryId: 'cat-3', sub: 'Kesesuaian potensi dan profesi', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Seseorang bertipe Social (S) dalam RIASEC akan merasa lebih nyaman bekerja pada bidang...',
+                options: { A: 'Konseling, pendidikan, atau pelayanan kesehatan', B: 'Perbaikan mesin berat secara mandiri', C: 'Pengarsipan data tanpa komunikasi', D: 'Laboratorium kimia tertutup', E: 'Pengoperasian alat berat di hutan' },
+                answer: 'A', explanation: 'Tipe Social unggul dalam berinteraksi, mendidik, membimbing, dan membantu orang lain.'
+            },
+            {
+                id: 'q-21', categoryId: 'cat-3', sub: 'Pengambilan keputusan karier', type: 'bs', difficulty: 'mudah',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Bakat tanpa latihan dan pengembangan keterampilan tidak akan menghasilkan kompetensi yang optimal.',
+                options: { A: 'Benar', B: 'Salah' },
+                answer: 'A', explanation: 'Benar. Bakat adalah potensi dasar yang tetap membutuhkan latihan, disiplin, dan pengalaman agar berkembang menjadi keahlian.'
+            },
+            {
+                id: 'q-22', categoryId: 'cat-3', sub: 'Eksplorasi informasi profesi', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Cara paling efektif untuk memahami realitas sehari-hari dari sebuah profesi adalah...',
+                options: { A: 'Hanya menonton film fiksi', B: 'Melakukan wawancara informasional atau mengikuti sesi berbagi praktisi', C: 'Menebak berdasarkan nama jabatan saja', D: 'Mengikuti rumor tanpa sumber jelas', E: 'Menunggu sampai sudah bekerja' },
+                answer: 'B', explanation: 'Wawancara informasional dengan praktisi memberikan wawasan akurat mengenai tugas harian, budaya kerja, dan jalur karier.'
+            },
+            {
+                id: 'q-23', categoryId: 'cat-3', sub: 'Kesesuaian potensi dan profesi', type: 'pg', difficulty: 'sulit',
+                tpackType: 'Prinsip/Dalil', tpackTech: 'Simulasi (game interaktif)', tpackPedagogy: 'Latihan individual berbasis permainan & refleksi',
+                question: 'Prinsip fleksibilitas karier menegaskan bahwa jika suatu saat minat atau kondisi industri berubah, individu sebaiknya...',
+                options: { A: 'Menyerah dan berhenti berkarya', B: 'Melakukan reskilling/upskilling serta menyesuaikan rencana karier', C: 'Tetap bertahan meski tidak relevan sama sekali', D: 'Menyalahkan sekolah atas perubahan tersebut', E: 'Menolak semua teknologi baru' },
+                answer: 'B', explanation: 'Di era modern, kemampuan belajar ulang (reskilling) dan peningkatan keahlian (upskilling) adalah kunci adaptasi karier.'
+            },
+
+            // 4. Prosedural - Langkah-langkah menyusun perencanaan karier (7 soal)
+            {
+                id: 'q-24', categoryId: 'cat-4', sub: 'Goal setting (SMART)', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Huruf "M" dalam prinsip penyusunan tujuan karier SMART adalah...',
+                options: { A: 'Magical', B: 'Measurable (Terukur)', C: 'Manual', D: 'Minimum', E: 'Monthly' },
+                answer: 'B', explanation: 'SMART terdiri dari Specific, Measurable (terukur), Achievable, Relevant, dan Time-bound.'
+            },
+            {
+                id: 'q-25', categoryId: 'cat-4', sub: 'Goal setting (SMART)', type: 'pg', difficulty: 'sulit',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Manakah contoh tujuan karier yang sudah memenuhi kriteria SMART?',
+                options: { A: 'Saya ingin sukses suatu hari nanti', B: 'Saya ingin menjadi orang kaya', C: 'Saya akan menyelesaikan 2 kursus desain UI/UX daring dalam 6 bulan ke depan untuk portofolio kuliah', D: 'Saya mau belajar desain kapan-kapan saja', E: 'Saya berharap mendapat pekerjaan bagus' },
+                answer: 'C', explanation: 'Pernyataan C spesifik, terukur (2 kursus), dapat dicapai, relevan dengan portofolio, dan memiliki batas waktu (6 bulan).'
+            },
+            {
+                id: 'q-26', categoryId: 'cat-4', sub: 'Action plan & Career Planning Canvas', type: 'pg', difficulty: 'mudah',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Urutan tahapan perencanaan karier yang sistematis adalah...',
+                options: { A: 'Action plan → Self-assessment → Goal setting', B: 'Self-assessment → Career exploration → Goal setting → Action plan → Evaluation', C: 'Evaluation → Action plan → Self-assessment', D: 'Goal setting → Evaluation → Self-assessment', E: 'Career exploration → Langsung pensiun' },
+                answer: 'B', explanation: 'Urutan yang benar dimulai dari penilaian diri, eksplorasi karier, penetapan tujuan, rencana tindakan, lalu pelaksanaan & evaluasi.'
+            },
+            {
+                id: 'q-27', categoryId: 'cat-4', sub: 'Target jangka pendek, menengah & panjang', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Contoh target jangka pendek bagi siswa kelas X adalah...',
+                options: { A: 'Menjadi direktur perusahaan dalam 10 tahun', B: 'Menentukan kelompok mata pelajaran pilihan dan mengikuti ekstrakurikuler yang relevan semester ini', C: 'Membuka cabang perusahaan di luar negeri', D: 'Memilih lokasi pensiun', E: 'Mendirikan yayasan pendidikan besar' },
+                answer: 'B', explanation: 'Target jangka pendek biasanya berdurasi kurang dari 1 tahun dan fokus pada langkah konkret saat ini.'
+            },
+            {
+                id: 'q-28', categoryId: 'cat-4', sub: 'Action plan & Career Planning Canvas', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Fungsi utama menyusun Action Plan (rencana tindakan) adalah...',
+                options: { A: 'Membuat daftar impian tanpa langkah nyata', B: 'Memecah tujuan besar menjadi langkah-langkah kecil, jadwal, dan sumber daya yang dibutuhkan', C: 'Menghindari evaluasi kemajuan', D: 'Menunda pekerjaan sampai lulus', E: 'Menggantikan hasil belajar di kelas' },
+                answer: 'B', explanation: 'Action plan menjembatani antara tujuan dengan tindakan nyata melalui langkah terjadwal.'
+            },
+            {
+                id: 'q-29', categoryId: 'cat-4', sub: 'Evaluasi dan adaptasi', type: 'pg', difficulty: 'sedang',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Tahap terakhir dalam siklus perencanaan karier yang memastikan rencana tetap relevan adalah...',
+                options: { A: 'Pelaksanaan, evaluasi, dan adaptasi', B: 'Menghapus semua catatan', C: 'Menolak masukan guru BK', D: 'Berhenti belajar', E: 'Menunggu keberuntungan' },
+                answer: 'A', explanation: 'Evaluasi berkala dan adaptasi penting agar rencana karier tetap sesuai dengan perkembangan diri dan perubahan lingkungan.'
+            },
+            {
+                id: 'q-30', categoryId: 'cat-4', sub: 'Goal setting (SMART)', type: 'isian', difficulty: 'mudah',
+                tpackType: 'Prosedural', tpackTech: 'Video animasi', tpackPedagogy: 'Latihan menyusun perencanaan karier',
+                question: 'Tuliskan satu kata dalam bahasa Inggris yang mewakili huruf "T" pada prinsip SMART (berkaitan dengan batas waktu):',
+                options: {},
+                answer: 'Time-bound', explanation: 'Time-bound berarti tujuan memiliki batas waktu yang jelas agar pencapaiannya terarah dan disiplin.'
+            }
+        ];
+
+        const DEFAULT_USERS = [
+            { id: 'u-guru', name: 'Ibu Cindy Zahwa, S.Pd.', email: 'guru@careerspace.id', role: 'guru', pass: '123456', mapel: 'Bimbingan & Konseling' },
+            { id: 'u-siswa', name: 'Raka Pratama', email: 'siswa@careerspace.id', role: 'siswa', pass: '123456', kelas: 'X MIPA 1' }
+        ];
+
+        let db = loadDB();
+        let currentUser = null;
+        let currentRoute = 'login';
+        let activeFilters = { search: '', category: '', tpackType: '', difficulty: '' };
+        let importPreviewData = [];
+
+        function loadDB() {
+            const raw = localStorage.getItem(STORE_KEY);
+            if (raw) {
+                try { return JSON.parse(raw); } catch (e) {}
+            }
+            const initial = { categories: DEFAULT_CATEGORIES, questions: DEFAULT_QUESTIONS, users: DEFAULT_USERS };
+            localStorage.setItem(STORE_KEY, JSON.stringify(initial));
+            return initial;
+        }
+
+        function saveDB() {
+            localStorage.setItem(STORE_KEY, JSON.stringify(db));
+        }
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const colors = { success: 'bg-emerald-600', error: 'bg-rose-600', info: 'bg-babyblue-600', warning: 'bg-amber-600' };
+            const el = document.createElement('div');
+            el.className = `${colors[type] || colors.info} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all`;
+            el.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-xmark' : 'fa-circle-info'}"></i><span>${msg}</span>`;
+            c.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+        }
+
+        function openModal(html) {
+            document.getElementById('modal-content').innerHTML = html;
+            document.getElementById('modal-container').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-container').classList.add('hidden');
+        }
+
+        function navigate(route) {
+            currentRoute = route;
+            renderApp();
+            window.scrollTo(0, 0);
+        }
+
+        function demoLogin(role) {
+            currentUser = db.users.find(u => u.role === role);
+            currentRoute = role === 'guru' ? 'guru-dashboard' : 'siswa-dashboard';
+            showToast(`Berhasil masuk sebagai ${currentUser.name}`, 'success');
+            renderApp();
+        }
+
+        function logout() {
+            currentUser = null;
+            currentRoute = 'login';
+            activeFilters = { search: '', category: '', tpackType: '', difficulty: '' };
+            showToast('Anda telah keluar dari akun.', 'info');
+            renderApp();
+        }
+
+        function getCategoryName(id) {
+            const cat = db.categories.find(c => c.id === id);
+            return cat ? cat.name : 'Umum';
+        }
+
+        function getTPACKBadge(type) {
+            const map = {
+                'Fakta': 'bg-sky-100 text-sky-700 border-sky-200',
+                'Konsep': 'bg-violet-100 text-violet-700 border-violet-200',
+                'Prinsip/Dalil': 'bg-amber-100 text-amber-800 border-amber-200',
+                'Prosedural': 'bg-emerald-100 text-emerald-700 border-emerald-200'
+            };
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${map[type] || 'bg-slate-100 text-slate-600'}">${type || 'Umum'}</span>`;
+        }
+
+        function getDifficultyBadge(d) {
+            const map = {
+                mudah: 'bg-emerald-50 text-emerald-700',
+                sedang: 'bg-butter-100 text-amber-800',
+                sulit: 'bg-rose-50 text-rose-700'
+            };
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${map[d] || 'bg-slate-100 text-slate-600'}">${d}</span>`;
+        }
+
+        function getFilteredQuestions() {
+            return db.questions.filter(q => {
+                const matchSearch = !activeFilters.search || q.question.toLowerCase().includes(activeFilters.search.toLowerCase()) || (q.sub || '').toLowerCase().includes(activeFilters.search.toLowerCase());
+                const matchCat = !activeFilters.category || q.categoryId === activeFilters.category;
+                const matchTpack = !activeFilters.tpackType || q.tpackType === activeFilters.tpackType;
+                const matchDiff = !activeFilters.difficulty || q.difficulty === activeFilters.difficulty;
+                return matchSearch && matchCat && matchTpack && matchDiff;
+            });
+        }
+
+        function statCard(label, val, icon, colorClass) {
+            return `
+                <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl ${colorClass} flex items-center justify-center text-lg shrink-0">
+                        <i class="fa-solid ${icon}"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">${label}</p>
+                        <p class="text-xl font-extrabold text-slate-800">${val}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderApp() {
+            const app = document.getElementById('app');
+            if (!currentUser || currentRoute === 'login') {
+                app.innerHTML = renderLoginPage();
+                return;
+            }
+            app.innerHTML = `
+                <div class="flex min-h-screen flex-col lg:flex-row">
+                    <!-- Sidebar Desktop -->
+                    <aside class="hidden lg:flex lg:w-64 lg:flex-col bg-white border-r border-slate-200 p-4 shrink-0 justify-between">
+                        <div>
+                            <div class="flex items-center gap-2.5 px-2 mb-6">
+                                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-babyblue-400 to-babyblue-600 text-white flex items-center justify-center shadow">
+                                    <i class="fa-solid fa-compass text-lg"></i>
+                                </div>
+                                <div>
+                                    <h1 class="font-extrabold text-slate-800 leading-tight text-sm">CareerSpace</h1>
+                                    <p class="text-[11px] text-babyblue-600 font-medium">Bank Soal</p>
+                                </div>
+                            </div>
+                            <nav class="space-y-1">
+                                ${currentUser.role === 'guru' ? renderGuruNav() : renderSiswaNav()}
+                            </nav>
+                        </div>
+                        <div class="border-t border-slate-100 pt-4">
+                            <div class="px-2 mb-3">
+                                <p class="text-xs font-bold text-slate-800 truncate">${currentUser.name}</p>
+                                <p class="text-[11px] text-slate-500 capitalize">${currentUser.role === 'guru' ? 'Guru BK' : 'Siswa • ' + (currentUser.kelas || 'X')}</p>
+                            </div>
+                            <button onclick="logout()" class="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 transition">
+                                <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                            </button>
+                        </div>
+                    </aside>
+
+                    <!-- Mobile Top Header -->
+                    <header class="lg:hidden bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-30">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg bg-babyblue-500 text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-compass text-sm"></i>
+                                </div>
+                                <span class="font-bold text-slate-800 text-sm">CareerSpace Bank Soal</span>
+                            </div>
+                            <button onclick="logout()" class="text-xs font-semibold text-rose-600 px-2.5 py-1 rounded-lg bg-rose-50">Keluar</button>
+                        </div>
+                        <div class="flex gap-1.5 overflow-x-auto pb-1">
+                            ${currentUser.role === 'guru' ? renderGuruMobileNav() : renderSiswaMobileNav()}
+                        </div>
+                    </header>
+
+                    <!-- Main Content -->
+                    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+                        ${renderCurrentPage()}
+                    </main>
+                </div>
+            `;
+        }
+
+        function renderGuruNav() {
+            const items = [
+                { id: 'guru-dashboard', icon: 'fa-chart-pie', label: 'Beranda' },
+                { id: 'guru-bank', icon: 'fa-database', label: 'Bank Soal' },
+                { id: 'guru-tambah', icon: 'fa-plus-circle', label: 'Tambah Soal' },
+                { id: 'guru-import', icon: 'fa-file-import', label: 'Import Soal' },
+                { id: 'guru-kategori', icon: 'fa-folder-tree', label: 'Kategori Materi' },
+            ];
+            return items.map(i => `
+                <button onclick="navigate('${i.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition ${currentRoute === i.id ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50'}">
+                    <i class="fa-solid ${i.icon} w-5 text-center"></i> ${i.label}
+                </button>
+            `).join('');
+        }
+
+        function renderGuruMobileNav() {
+            const items = [
+                { id: 'guru-dashboard', label: 'Beranda' },
+                { id: 'guru-bank', label: 'Bank Soal' },
+                { id: 'guru-tambah', label: 'Tambah' },
+                { id: 'guru-import', label: 'Import' },
+                { id: 'guru-kategori', label: 'Kategori' },
+            ];
+            return items.map(i => `
+                <button onclick="navigate('${i.id}')" class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold ${currentRoute === i.id ? 'bg-babyblue-500 text-white' : 'bg-slate-100 text-slate-600'}">${i.label}</button>
+            `).join('');
+        }
+
+        function renderSiswaNav() {
+            const items = [
+                { id: 'siswa-dashboard', icon: 'fa-home', label: 'Beranda' },
+                { id: 'siswa-materi', icon: 'fa-book-open', label: 'Materi Karier' },
+                { id: 'siswa-bank', icon: 'fa-magnifying-glass', label: 'Eksplorasi Bank Soal' },
+                { id: 'siswa-profil', icon: 'fa-user-circle', label: 'Profil' },
+            ];
+            return items.map(i => `
+                <button onclick="navigate('${i.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition ${currentRoute === i.id ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50'}">
+                    <i class="fa-solid ${i.icon} w-5 text-center"></i> ${i.label}
+                </button>
+            `).join('');
+        }
+
+        function renderSiswaMobileNav() {
+            const items = [
+                { id: 'siswa-dashboard', label: 'Beranda' },
+                { id: 'siswa-materi', label: 'Materi' },
+                { id: 'siswa-bank', label: 'Bank Soal' },
+                { id: 'siswa-profil', label: 'Profil' },
+            ];
+            return items.map(i => `
+                <button onclick="navigate('${i.id}')" class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold ${currentRoute === i.id ? 'bg-babyblue-500 text-white' : 'bg-slate-100 text-slate-600'}">${i.label}</button>
+            `).join('');
+        }
+
+        function renderCurrentPage() {
+            switch (currentRoute) {
+                case 'guru-dashboard': return renderGuruDashboard();
+                case 'guru-bank': return renderGuruBankSoal();
+                case 'guru-tambah': return renderGuruTambahSoal();
+                case 'guru-import': return renderGuruImportSoal();
+                case 'guru-kategori': return renderGuruKategori();
+                case 'siswa-dashboard': return renderSiswaDashboard();
+                case 'siswa-materi': return renderSiswaMateri();
+                case 'siswa-bank': return renderSiswaBankSoal();
+                case 'siswa-profil': return renderSiswaProfil();
+                default: return currentUser.role === 'guru' ? renderGuruDashboard() : renderSiswaDashboard();
+            }
+        }
+
+        function renderLoginPage() {
+            return `
+                <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-babyblue-50 via-white to-butter-50">
+                    <div class="max-w-4xl w-full bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden grid md:grid-cols-2">
+                        <div class="bg-gradient-to-br from-babyblue-500 to-babyblue-700 p-8 sm:p-10 text-white flex flex-col justify-between">
+                            <div>
+                                <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur px-3.5 py-1.5 rounded-full text-xs font-semibold mb-6">
+                                    <i class="fa-solid fa-compass"></i> CareerSpace Bank Soal
+                                </div>
+                                <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight mb-4">Kenali Potensi, Rencanakan Karier, Raih Masa Depan.</h1>
+                                <p class="text-babyblue-100 text-sm leading-relaxed">Platform Bank Soal interaktif untuk Layanan Bimbingan dan Konseling Karier.</p>
+                            </div>
+                            <div class="mt-8 pt-6 border-t border-white/20 text-xs text-babyblue-100">
+                                <p><i class="fa-solid fa-book mr-1.5 text-butter-300"></i> Layanan Bimbingan & Konseling • Kelas X Semester Ganjil</p>
+                            </div>
+                        </div>
+                        <div class="p-8 sm:p-10 flex flex-col justify-center">
+                            <h2 class="text-xl font-bold text-slate-800 mb-1">Selamat Datang!</h2>
+                            <p class="text-sm text-slate-500 mb-6">Pilih akses demo untuk masuk ke aplikasi CareerSpace Bank Soal.</p>
+
+                            <div class="space-y-3">
+                                <button onclick="demoLogin('guru')" class="w-full p-4 rounded-2xl border-2 border-babyblue-200 bg-babyblue-50 hover:bg-babyblue-100 transition text-left flex items-center gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-babyblue-500 text-white flex items-center justify-center text-xl shrink-0">
+                                        <i class="fa-solid fa-chalkboard-user"></i>
+                                    </div>
+                                    <div>
+                                        <p class="font-bold text-slate-800 text-sm">Masuk sebagai Guru BK</p>
+                                        <p class="text-xs text-slate-500">Kelola bank soal, tambah, import Excel/CSV & kategori</p>
+                                    </div>
+                                </button>
+
+                                <button onclick="demoLogin('siswa')" class="w-full p-4 rounded-2xl border-2 border-butter-300 bg-butter-50 hover:bg-butter-100 transition text-left flex items-center gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-butter-400 text-amber-900 flex items-center justify-center text-xl shrink-0">
+                                        <i class="fa-solid fa-user-graduate"></i>
+                                    </div>
+                                    <div>
+                                        <p class="font-bold text-slate-800 text-sm">Masuk sebagai Siswa</p>
+                                        <p class="text-xs text-slate-500">Pelajari materi karier & eksplorasi pembahasan soal</p>
+                                    </div>
+                                </button>
+                            </div>
+
+                            <div class="mt-6 p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-500">
+                                <i class="fa-solid fa-circle-info text-babyblue-500 mr-1"></i> Data disimpan secara lokal di browser (<code>localStorage</code>) untuk keperluan demo interaktif.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderGuruDashboard() {
+            const totalMudah = db.questions.filter(q => q.difficulty === 'mudah').length;
+            const totalSedang = db.questions.filter(q => q.difficulty === 'sedang').length;
+            const totalSulit = db.questions.filter(q => q.difficulty === 'sulit').length;
+            return `
+                <div class="space-y-6">
+                    <div class="bg-gradient-to-r from-babyblue-500 to-babyblue-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg shadow-babyblue-200/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 rounded-full bg-butter-300 text-amber-900 text-xs font-bold mb-2">Panel Guru BK</span>
+                            <h2 class="text-2xl font-bold">Halo, ${currentUser.name} 👋</h2>
+                            <p class="text-babyblue-100 text-sm mt-1">Kelola koleksi bank soal, tambah soal manual, atau import dari Excel/CSV dengan mudah.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="navigate('guru-tambah')" class="px-4 py-2.5 rounded-xl bg-white text-babyblue-700 font-semibold text-xs shadow hover:bg-butter-50 transition"><i class="fa-solid fa-plus mr-1"></i> Tambah Soal</button>
+                            <button onclick="navigate('guru-import')" class="px-4 py-2.5 rounded-xl bg-butter-300 text-amber-900 font-semibold text-xs shadow hover:bg-butter-400 transition"><i class="fa-solid fa-file-import mr-1"></i> Import Excel</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        ${statCard('Total Bank Soal', db.questions.length, 'fa-database', 'bg-babyblue-100 text-babyblue-600')}
+                        ${statCard('Kategori Materi', db.categories.length, 'fa-folder-tree', 'bg-butter-100 text-amber-700')}
+                        ${statCard('Soal Mudah / Sedang', `${totalMudah} / ${totalSedang}`, 'fa-layer-group', 'bg-emerald-100 text-emerald-600')}
+                        ${statCard('Soal Sulit', totalSulit, 'fa-fire', 'bg-rose-100 text-rose-600')}
+                    </div>
+
+                    <div class="grid lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                            <h3 class="font-bold text-slate-800 mb-4"><i class="fa-solid fa-layer-group text-amber-500 mr-2"></i>Distribusi Soal per Sub Topik</h3>
+                            <div class="space-y-3">
+                                ${db.categories.map(cat => {
+                                    const count = db.questions.filter(q => q.categoryId === cat.id).length;
+                                    const pct = db.questions.length ? Math.round((count / db.questions.length) * 100) : 0;
+                                    return `
+                                        <div>
+                                            <div class="flex justify-between text-xs mb-1">
+                                                <span class="font-medium text-slate-700 truncate pr-2">${cat.name}</span>
+                                                <span class="font-bold text-babyblue-600">${count} soal</span>
+                                            </div>
+                                            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                                                <div class="h-full bg-babyblue-400 rounded-full" style="width:${pct}%"></div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                            <h3 class="font-bold text-slate-800 mb-4"><i class="fa-solid fa-table-list text-babyblue-500 mr-2"></i>Distribusi Tipe Pengetahuan</h3>
+                            <p class="text-xs text-slate-500 mb-3">${TPACK_META.mapel} • Kelas ${TPACK_META.kelas} Sem. ${TPACK_META.semester}</p>
+                            <div class="space-y-2.5">
+                                ${['Fakta', 'Konsep', 'Prinsip/Dalil', 'Prosedural'].map(tp => {
+                                    const count = db.questions.filter(q => q.tpackType === tp).length;
+                                    return `
+                                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                                            ${getTPACKBadge(tp)}
+                                            <span class="text-xs font-bold text-slate-700">${count} soal</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderGuruBankSoal() {
+            const list = getFilteredQuestions();
+            return `
+                <div class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Manajemen Bank Soal</h2>
+                            <p class="text-sm text-slate-500">Menampilkan ${list.length} dari ${db.questions.length} soal tersimpan.</p>
+                        </div>
+                        <button onclick="navigate('guru-tambah')" class="px-4 py-2 rounded-xl bg-babyblue-500 hover:bg-babyblue-600 text-white text-sm font-semibold shadow-sm transition">
+                            <i class="fa-solid fa-plus mr-1.5"></i> Tambah Soal
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <input type="text" placeholder="Cari kata kunci..." value="${activeFilters.search}" oninput="activeFilters.search=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-babyblue-400">
+                        <select onchange="activeFilters.category=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white">
+                            <option value="">Semua Sub Topik</option>
+                            ${db.categories.map(c => `<option value="${c.id}" ${activeFilters.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                        </select>
+                        <select onchange="activeFilters.tpackType=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white">
+                            <option value="">Semua Tipe Pengetahuan</option>
+                            <option value="Fakta" ${activeFilters.tpackType === 'Fakta' ? 'selected' : ''}>Fakta</option>
+                            <option value="Konsep" ${activeFilters.tpackType === 'Konsep' ? 'selected' : ''}>Konsep</option>
+                            <option value="Prinsip/Dalil" ${activeFilters.tpackType === 'Prinsip/Dalil' ? 'selected' : ''}>Prinsip/Dalil</option>
+                            <option value="Prosedural" ${activeFilters.tpackType === 'Prosedural' ? 'selected' : ''}>Prosedural</option>
+                        </select>
+                        <select onchange="activeFilters.difficulty=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white">
+                            <option value="">Semua Kesulitan</option>
+                            <option value="mudah" ${activeFilters.difficulty === 'mudah' ? 'selected' : ''}>Mudah</option>
+                            <option value="sedang" ${activeFilters.difficulty === 'sedang' ? 'selected' : ''}>Sedang</option>
+                            <option value="sulit" ${activeFilters.difficulty === 'sulit' ? 'selected' : ''}>Sulit</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-3">
+                        ${list.length === 0 ? `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 border border-slate-100">Tidak ada soal ditemukan.</div>` : list.map((q, i) => `
+                            <div class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm hover:border-babyblue-200 transition">
+                                <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-bold text-slate-400">#${i + 1}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-xs font-medium">${getCategoryName(q.categoryId)}</span>
+                                        ${getTPACKBadge(q.tpackType)}
+                                        ${getDifficultyBadge(q.difficulty)}
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button onclick="viewQuestionDetail('${q.id}')" class="px-2.5 py-1.5 rounded-lg bg-babyblue-50 text-babyblue-700 hover:bg-babyblue-100 text-xs font-semibold"><i class="fa-solid fa-eye mr-1"></i>Detail</button>
+                                        <button onclick="deleteQuestion('${q.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-semibold"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <p class="text-sm font-medium text-slate-800">${q.question}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function viewQuestionDetail(id) {
+            const q = db.questions.find(item => item.id === id);
+            if (!q) return;
+            const optsHtml = q.options && Object.keys(q.options).length > 0
+                ? Object.entries(q.options).map(([k, v]) => `
+                    <div class="p-3 rounded-xl border text-sm ${k === q.answer ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-slate-50 border-slate-100 text-slate-700'}">
+                        <span class="font-bold mr-2">${k}.</span>${v}
+                        ${k === q.answer ? '<span class="ml-2 text-xs text-emerald-600"><i class="fa-solid fa-check-circle"></i> Kunci</span>' : ''}
+                    </div>
+                `).join('')
+                : `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 font-semibold">Kunci Jawaban: ${q.answer}</div>`;
+
+            openModal(`
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-slate-800">Detail & Pembahasan Soal</h3>
+                    <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-xs font-medium">${getCategoryName(q.categoryId)}</span>
+                    ${getTPACKBadge(q.tpackType)}
+                    ${getDifficultyBadge(q.difficulty)}
+                </div>
+                <div class="text-[11px] text-slate-500 mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <strong>Teknologi:</strong> ${q.tpackTech || '-'} &nbsp;•&nbsp; <strong>Pedagogi:</strong> ${q.tpackPedagogy || '-'}
+                </div>
+                <p class="text-sm font-semibold text-slate-800 mb-4 leading-relaxed">${q.question}</p>
+                <div class="space-y-2 mb-4">${optsHtml}</div>
+                <div class="p-4 rounded-xl bg-butter-50 border border-butter-200">
+                    <p class="text-xs font-bold text-amber-800 mb-1"><i class="fa-solid fa-lightbulb mr-1"></i> Pembahasan:</p>
+                    <p class="text-sm text-slate-700 leading-relaxed">${q.explanation || 'Belum ada pembahasan.'}</p>
+                </div>
+            `);
+        }
+
+        function deleteQuestion(id) {
+            db.questions = db.questions.filter(q => q.id !== id);
+            saveDB();
+            showToast('Soal berhasil dihapus.', 'success');
+            renderApp();
+        }
+
+        function renderGuruTambahSoal() {
+            return `
+                <div class="max-w-3xl mx-auto">
+                    <div class="mb-5">
+                        <h2 class="text-xl font-bold text-slate-800">Tambah Soal Manual</h2>
+                        <p class="text-sm text-slate-500">Lengkapi formulir di bawah ini untuk menambahkan soal ke Bank Soal.</p>
+                    </div>
+                    <form onsubmit="handleAddQuestion(event)" class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Sub Topik / Kategori Materi</label>
+                                <select id="add-cat" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                    ${db.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tipe Pengetahuan</label>
+                                <select id="add-tpack" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                    <option value="Fakta">Fakta</option>
+                                    <option value="Konsep">Konsep</option>
+                                    <option value="Prinsip/Dalil">Prinsip/Dalil</option>
+                                    <option value="Prosedural">Prosedural</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Soal</label>
+                                <select id="add-type" onchange="toggleOptionInputs()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                    <option value="pg">Pilihan Ganda (A-E)</option>
+                                    <option value="bs">Benar / Salah</option>
+                                    <option value="isian">Isian Singkat</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tingkat Kesulitan</label>
+                                <select id="add-diff" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                    <option value="mudah">Mudah</option>
+                                    <option value="sedang">Sedang</option>
+                                    <option value="sulit">Sulit</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Media Pendukung</label>
+                                <input id="add-tech" type="text" placeholder="cth: Teks (e-book)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Pertanyaan</label>
+                            <textarea id="add-question" required rows="3" placeholder="Tuliskan pertanyaan soal..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
+                        </div>
+
+                        <div id="pg-options-wrap" class="space-y-2.5">
+                            <p class="text-xs font-semibold text-slate-600">Pilihan Jawaban</p>
+                            ${['A', 'B', 'C', 'D', 'E'].map(opt => `
+                                <div class="flex items-center gap-2">
+                                    <span class="w-7 h-7 rounded-lg bg-babyblue-100 text-babyblue-700 font-bold text-xs flex items-center justify-center">${opt}</span>
+                                    <input id="opt-${opt}" type="text" placeholder="Pilihan ${opt}" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Kunci Jawaban</label>
+                                <input id="add-answer" required type="text" placeholder="A / B / C / D / E atau kata kunci" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Pedagogi</label>
+                                <input id="add-pedagogy" type="text" placeholder="cth: Diskusi dan tanya jawab" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Pembahasan</label>
+                            <textarea id="add-explanation" required rows="3" placeholder="Tuliskan pembahasan soal..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" onclick="navigate('guru-bank')" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-semibold text-sm">Batal</button>
+                            <button type="submit" class="px-6 py-2.5 rounded-xl bg-babyblue-500 hover:bg-babyblue-600 text-white font-semibold text-sm shadow">Simpan ke Bank Soal</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+        }
+
+        function toggleOptionInputs() {
+            const type = document.getElementById('add-type').value;
+            const wrap = document.getElementById('pg-options-wrap');
+            wrap.style.display = type === 'pg' ? 'block' : 'none';
+        }
+
+        function handleAddQuestion(e) {
+            e.preventDefault();
+            const type = document.getElementById('add-type').value;
+            let options = {};
+            if (type === 'pg') {
+                ['A', 'B', 'C', 'D', 'E'].forEach(k => { options[k] = document.getElementById(`opt-${k}`).value.trim() || `Pilihan ${k}`; });
+            } else if (type === 'bs') {
+                options = { A: 'Benar', B: 'Salah' };
+            }
+            const newQ = {
+                id: 'q-' + Date.now(),
+                categoryId: document.getElementById('add-cat').value,
+                sub: 'Tambahan Manual',
+                type,
+                difficulty: document.getElementById('add-diff').value,
+                tpackType: document.getElementById('add-tpack').value,
+                tpackTech: document.getElementById('add-tech').value.trim() || 'Teks',
+                tpackPedagogy: document.getElementById('add-pedagogy').value.trim() || 'Diskusi',
+                question: document.getElementById('add-question').value.trim(),
+                options,
+                answer: document.getElementById('add-answer').value.trim(),
+                explanation: document.getElementById('add-explanation').value.trim()
+            };
+            db.questions.unshift(newQ);
+            saveDB();
+            showToast('Soal baru berhasil ditambahkan!', 'success');
+            navigate('guru-bank');
+        }
+
+        function renderGuruImportSoal() {
+            return `
+                <div class="space-y-5 max-w-4xl mx-auto">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Import Soal (Excel / CSV)</h2>
+                        <p class="text-sm text-slate-500">Masukkan banyak soal sekaligus menggunakan file <code>.xlsx</code> atau <code>.csv</code>.</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm">1. Unduh Template Import</h3>
+                                <p class="text-xs text-slate-500">Gunakan format kolom yang sesuai agar sistem dapat memvalidasi soal.</p>
+                            </div>
+                            <button onclick="downloadImportTemplate()" class="px-4 py-2 rounded-xl bg-butter-300 hover:bg-butter-400 text-amber-900 text-xs font-bold shadow-sm">
+                                <i class="fa-solid fa-download mr-1.5"></i> Unduh Template Excel (.xlsx)
+                            </button>
+                        </div>
+                        <div class="border-t border-slate-100 pt-4">
+                            <h3 class="font-bold text-slate-800 text-sm mb-2">2. Unggah File Excel / CSV</h3>
+                            <input type="file" accept=".xlsx,.csv" onchange="handleImportFile(event)" class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-babyblue-50 file:text-babyblue-700 hover:file:bg-babyblue-100">
+                        </div>
+                    </div>
+                    <div id="import-preview-area"></div>
+                </div>
+            `;
+        }
+
+        function downloadImportTemplate() {
+            const rows = [
+                {
+                    KategoriID: 'cat-1',
+                    TipeTPACK: 'Fakta',
+                    TingkatKesulitan: 'mudah',
+                    Pertanyaan: 'Contoh pertanyaan mengenai pengertian karier?',
+                    OpsiA: 'Pilihan A', OpsiB: 'Pilihan B', OpsiC: 'Pilihan C', OpsiD: 'Pilihan D', OpsiE: 'Pilihan E',
+                    KunciJawaban: 'B',
+                    Pembahasan: 'Penjelasan jawaban benar sesuai e-book.'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'TemplateSoal');
+            XLSX.writeFile(wb, 'Template_Import_Bank_Soal_CareerSpace.xlsx');
+            showToast('Template Excel berhasil diunduh.', 'success');
+        }
+
+        function handleImportFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const wb = XLSX.read(data, { type: 'array' });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(ws);
+                importPreviewData = json.filter(r => r.Pertanyaan && r.KunciJawaban);
+                const area = document.getElementById('import-preview-area');
+                if (importPreviewData.length === 0) {
+                    area.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-sm">Tidak ada data valid ditemukan. Pastikan kolom <b>Pertanyaan</b> dan <b>KunciJawaban</b> terisi.</div>`;
+                    return;
+                }
+                area.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-slate-800 text-sm">Preview ${importPreviewData.length} Soal Valid</h3>
+                            <button onclick="confirmImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Konfirmasi & Simpan Semua</button>
+                        </div>
+                        <div class="max-h-60 overflow-y-auto space-y-2">
+                            ${importPreviewData.map((r, i) => `
+                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                                    <span class="font-bold text-babyblue-700">#${i+1}</span> ${r.Pertanyaan} <span class="ml-2 px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">Kunci: ${r.KunciJawaban}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function confirmImport() {
+            let added = 0;
+            importPreviewData.forEach((r, idx) => {
+                const exists = db.questions.some(q => q.question.toLowerCase() === String(r.Pertanyaan).trim().toLowerCase());
+                if (!exists) {
+                    db.questions.unshift({
+                        id: 'q-imp-' + Date.now() + '-' + idx,
+                        categoryId: db.categories.some(c => c.id === r.KategoriID) ? r.KategoriID : 'cat-1',
+                        sub: 'Import Excel/CSV',
+                        type: 'pg',
+                        difficulty: ['mudah', 'sedang', 'sulit'].includes(String(r.TingkatKesulitan).toLowerCase()) ? String(r.TingkatKesulitan).toLowerCase() : 'sedang',
+                        tpackType: r.TipeTPACK || 'Fakta',
+                        tpackTech: 'Teks',
+                        tpackPedagogy: 'Diskusi',
+                        question: String(r.Pertanyaan).trim(),
+                        options: { A: r.OpsiA || 'A', B: r.OpsiB || 'B', C: r.OpsiC || 'C', D: r.OpsiD || 'D', E: r.OpsiE || 'E' },
+                        answer: String(r.KunciJawaban).trim(),
+                        explanation: r.Pembahasan || ''
+                    });
+                    added++;
+                }
+            });
+            saveDB();
+            showToast(`${added} soal berhasil diimpor (duplikasi dilewati).`, 'success');
+            importPreviewData = [];
+            navigate('guru-bank');
+        }
+
+        function renderGuruKategori() {
+            return renderTPACKTablePage();
+        }
+
+        function renderSiswaMateri() {
+            return renderTPACKTablePage();
+        }
+
+        function renderTPACKTablePage() {
+            return `
+                <div class="space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+                        <span class="inline-block px-3 py-1 rounded-full bg-butter-100 text-amber-800 text-xs font-bold mb-2">Daftar Kategori Materi</span>
+                        <h2 class="text-xl font-bold text-slate-800">${TPACK_META.topik}</h2>
+                        <p class="text-xs text-slate-500 mt-1">${TPACK_META.mapel} • Kelas ${TPACK_META.kelas} Semester ${TPACK_META.semester}</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-babyblue-50 text-babyblue-800 text-xs uppercase">
+                                <tr>
+                                    <th class="p-4 border-b border-babyblue-100">Sub Topik / Materi</th>
+                                    <th class="p-4 border-b border-babyblue-100">Tipe Pengetahuan</th>
+                                    <th class="p-4 border-b border-babyblue-100">Teknologi</th>
+                                    <th class="p-4 border-b border-babyblue-100">Pedagogi</th>
+                                    <th class="p-4 border-b border-babyblue-100 text-center">Jumlah Soal</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${db.categories.map(c => {
+                                    const count = db.questions.filter(q => q.categoryId === c.id).length;
+                                    return `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="p-4 font-semibold text-slate-800">${c.name}</td>
+                                            <td class="p-4">${getTPACKBadge(c.tpackType)}</td>
+                                            <td class="p-4 text-slate-600 text-xs">${c.tpackTech}</td>
+                                            <td class="p-4 text-slate-600 text-xs">${c.tpackPedagogy}</td>
+                                            <td class="p-4 text-center"><span class="px-2.5 py-1 rounded-full bg-butter-100 text-amber-800 font-bold text-xs">${count}</span></td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSiswaDashboard() {
+            return `
+                <div class="space-y-6">
+                    <div class="bg-gradient-to-r from-babyblue-500 to-babyblue-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 rounded-full bg-butter-300 text-amber-900 text-xs font-bold mb-2">Portal Siswa</span>
+                            <h2 class="text-2xl font-bold">Halo, ${currentUser.name}!</h2>
+                            <p class="text-babyblue-100 text-sm mt-1">Pelajari materi karier dan eksplorasi koleksi bank soal beserta pembahasannya.</p>
+                        </div>
+                        <button onclick="navigate('siswa-bank')" class="px-5 py-2.5 rounded-xl bg-butter-300 text-amber-900 font-bold text-sm shadow hover:bg-butter-400 transition">Buka Bank Soal</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        ${statCard('Total Bank Soal', db.questions.length, 'fa-database', 'bg-babyblue-100 text-babyblue-600')}
+                        ${statCard('Kategori Materi', db.categories.length, 'fa-book-open', 'bg-emerald-100 text-emerald-600')}
+                        ${statCard('Tipe Pengetahuan', '4 Level', 'fa-layer-group', 'bg-butter-100 text-amber-700')}
+                    </div>
+                        <button onclick="navigate('siswa-bank')" class="px-5 py-2.5 rounded-xl bg-butter-300 text-amber-900 font-bold text-sm shadow hover:bg-butter-400 transition">Buka Bank Soal</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        ${statCard('Total Bank Soal', db.questions.length, 'fa-database', 'bg-babyblue-100 text-babyblue-600')}
+                        ${statCard('Kategori Materi', db.categories.length, 'fa-book-open', 'bg-emerald-100 text-emerald-600')}
+                        ${statCard('Tipe TPACK', '4 Level', 'fa-layer-group', 'bg-butter-100 text-amber-700')}
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        ${db.categories.map(c => {
+                            const count = db.questions.filter(q => q.categoryId === c.id).length;
+                            return `
+                                <div class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm flex flex-col justify-between gap-4">
+                                    <div>
+                                        <div class="flex items-center justify-between mb-2">
+                                            ${getTPACKBadge(c.tpackType)}
+                                            <span class="text-xs font-bold text-babyblue-600">${count} Soal</span>
+                                        </div>
+                                        <h3 class="font-bold text-slate-800 text-base">${c.name}</h3>
+                                        <p class="text-xs text-slate-500 mt-1">${c.tpackTech || ''} • ${c.tpackPedagogy || ''}</p>
+                                    </div>
+                                    <button onclick="activeFilters.category='${c.id}'; navigate('siswa-bank')" class="w-full py-2.5 rounded-xl bg-babyblue-50 hover:bg-babyblue-100 text-babyblue-700 text-sm font-semibold transition">Lihat Soal Kategori Ini <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSiswaBankSoal() {
+            const list = getFilteredQuestions();
+            return `
+                <div class="space-y-5">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">Eksplorasi Bank Soal</h2>
+                        <p class="text-sm text-slate-500">Menampilkan ${list.length} dari ${db.questions.length} soal. Klik "Lihat Pembahasan" untuk mempelajari kunci jawaban.</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <input type="text" placeholder="Cari kata kunci..." value="${activeFilters.search}" oninput="activeFilters.search=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-babyblue-400">
+                        <select onchange="activeFilters.category=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white">
+                            <option value="">Semua Sub Topik</option>
+                            ${db.categories.map(c => `<option value="${c.id}" ${activeFilters.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+                        </select>
+                        <select onchange="activeFilters.tpackType=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white">
+                            <option value="">Semua Tipe Pengetahuan</option>
+                            <option value="Fakta" ${activeFilters.tpackType === 'Fakta' ? 'selected' : ''}>Fakta</option>
+                            <option value="Konsep" ${activeFilters.tpackType === 'Konsep' ? 'selected' : ''}>Konsep</option>
+                            <option value="Prinsip/Dalil" ${activeFilters.tpackType === 'Prinsip/Dalil' ? 'selected' : ''}>Prinsip/Dalil</option>
+                            <option value="Prosedural" ${activeFilters.tpackType === 'Prosedural' ? 'selected' : ''}>Prosedural</option>
+                        </select>
+                        <select onchange="activeFilters.difficulty=this.value; renderApp()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white">
+                            <option value="">Semua Kesulitan</option>
+                            <option value="mudah" ${activeFilters.difficulty === 'mudah' ? 'selected' : ''}>Mudah</option>
+                            <option value="sedang" ${activeFilters.difficulty === 'sedang' ? 'selected' : ''}>Sedang</option>
+                            <option value="sulit" ${activeFilters.difficulty === 'sulit' ? 'selected' : ''}>Sulit</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-3">
+                        ${list.length === 0 ? `<div class="bg-white rounded-2xl p-10 text-center text-slate-400 border border-slate-100">Tidak ada soal yang sesuai filter.</div>` : list.map((q, i) => `
+                            <div class="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm hover:border-babyblue-200 transition">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-bold text-slate-400">#${i + 1}</span>
+                                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-xs font-medium">${getCategoryName(q.categoryId)}</span>
+                                        ${getTPACKBadge(q.tpackType)}
+                                        ${getDifficultyBadge(q.difficulty)}
+                                    </div>
+                                    <button onclick="viewQuestionDetail('${q.id}')" class="px-3 py-1.5 rounded-lg bg-babyblue-50 text-babyblue-700 hover:bg-babyblue-100 text-xs font-semibold">
+                                        <i class="fa-solid fa-lightbulb mr-1"></i> Lihat Pembahasan
+                                    </button>
+                                </div>
+                                <p class="text-sm font-medium text-slate-800 leading-relaxed">${q.question}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSiswaProfil() {
+            return `
+                <div class="max-w-lg mx-auto bg-white rounded-2xl border border-slate-100 p-6 shadow-sm text-center">
+                    <div class="w-20 h-20 rounded-full bg-butter-200 text-amber-800 flex items-center justify-center text-3xl font-bold mx-auto mb-4">
+                        <i class="fa-solid fa-user-graduate"></i>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-800">${currentUser.name}</h2>
+                    <p class="text-sm text-slate-500 mb-4">${currentUser.email} • Kelas ${currentUser.kelas || 'X'}</p>
+                    <button onclick="logout()" class="px-5 py-2.5 rounded-xl bg-rose-50 text-rose-600 font-semibold text-sm hover:bg-rose-100 transition">Keluar dari Akun</button>
+                </div>
+            `;
+        }
+
+        window.onload = function() {
+            renderApp();
+        };
+    </script>
+</body>
+</html>
